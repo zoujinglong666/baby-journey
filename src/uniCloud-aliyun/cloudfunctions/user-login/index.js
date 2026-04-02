@@ -2,8 +2,12 @@
 const db = uniCloud.database()
 
 exports.main = async (event, context) => {
-  // 模拟登录 - 实际项目需对接微信登录
-  const openid = `user_${Date.now()}`
+  // 获取微信 code
+  const { code } = event
+  
+  // 实际项目需要通过微信 API 用 code 换取 openid
+  // 这里简化处理，用 code 模拟 openid
+  const openid = code ? `wx_${code}` : `user_${Date.now()}`
   
   const userDB = db.collection('users')
   let userRes = await userDB.where({ openid }).limit(1).get()
