@@ -1,0 +1,19 @@
+{
+  "pages": [
+    {
+      "path": "pages/checkin/index",
+      "style": {
+        "navigationBarTitleText": "叶酸打卡",
+        "navigationBarBackgroundColor": "#FFF9F0",
+        "navigationBarTextStyle": "black",
+        "navigationStyle": "custom"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "叶酸打卡",
+    "navigationBarBackgroundColor": "#FFF9F0",
+    "backgroundColor": "#FFF9F0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "bsonType": "object",
+  "required": ["date"],
+  "properties": {
+    "_id": { "description": "记录ID" },
+    "user_id": { "bsonType": "string" },
+    "date": { "bsonType": "string", "description": "打卡日期 YYYY-MM-DD" },
+    "create_time": { "bsonType": "date" }
+  }
+}

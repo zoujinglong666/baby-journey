@@ -1,0 +1,15 @@
+{
+  "bsonType": "object",
+  "required": ["openid"],
+  "properties": {
+    "_id": { "description": "用户ID" },
+    "openid": { "bsonType": "string", "description": "用户标识" },
+    "nickname": { "bsonType": "string", "description": "昵称" },
+    "avatar": { "bsonType": "string", "description": "头像" },
+    "role": { "bsonType": "string", "enum": ["mom", "dad"], "default": "mom" },
+    "checkin_days": { "bsonType": "int", "default": 0 },
+    "consecutive_days": { "bsonType": "int", "default": 0 },
+    "badges": { "bsonType": "array", "items": { "bsonType": "string" } },
+    "created_at": { "bsonType": "date" }
+  }
+}
