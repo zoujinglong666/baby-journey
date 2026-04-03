@@ -6,17 +6,17 @@
           <image class="back-icon" src="/static/icons/arrow-left.svg" mode="aspectFit" />
         </view>
         <text class="navbar-title">编辑资料</text>
-        <view style="width: 32px;" />
+        <view class="navbar-placeholder" />
       </view>
     </view>
 
-    <scroll-view scroll-y class="content" :style="{ paddingTop: (statusBarHeight + 100) + 'px' }">
+    <scroll-view scroll-y class="content" :style="{ paddingTop: (statusBarHeight + 88) + 'px' }">
       <!-- 头像 -->
-      <view class="avatar-section" @click="changeAvatar">
-        <view class="avatar-wrap">
-          <image class="avatar" :src="form.avatar || '/static/icons/avatar-default.svg'" mode="aspectFill" />
-          <view class="avatar-edit">
-            <image class="camera-icon" src="/static/icons/check.svg" mode="aspectFit" />
+      <view class="avatar-section">
+        <view class="avatar-wrap" @click="chooseAvatar">
+          <image class="avatar-img" :src="form.avatar || '/static/icons/avatar-default.svg'" mode="aspectFill" />
+          <view class="avatar-edit-badge">
+            <text class="badge-text">换</text>
           </view>
         </view>
         <text class="avatar-hint">点击更换头像</text>
@@ -26,27 +26,29 @@
       <view class="form-section">
         <view class="form-item">
           <text class="form-label">昵称</text>
-          <input class="form-input" v-model="form.nickname" placeholder="请输入昵称" maxlength="20" />
+          <input class="form-input" v-model="form.nickname" placeholder="给自己取个名字吧" maxlength="12" />
         </view>
 
         <view class="form-item">
-          <text class="form-label">角色</text>
+          <text class="form-label">身份</text>
           <view class="role-selector">
-            <view class="role-opt" :class="{ active: form.role === 'mom' }" @click="form.role = 'mom'">
-              <text>准妈妈</text>
+            <view class="role-option" :class="{ active: form.role === 'mom' }" @click="form.role = 'mom'">
+              <image class="role-icon" src="/static/icons/avatar-mom.svg" mode="aspectFit" />
+              <text class="role-text">准妈妈</text>
             </view>
-            <view class="role-opt" :class="{ active: form.role === 'dad' }" @click="form.role = 'dad'">
-              <text>准爸爸</text>
+            <view class="role-option" :class="{ active: form.role === 'dad' }" @click="form.role = 'dad'">
+              <image class="role-icon" src="/static/icons/avatar-dad.svg" mode="aspectFit" />
+              <text class="role-text">准爸爸</text>
             </view>
           </view>
         </view>
 
         <view class="form-item">
-          <text class="form-label">备孕开始日期</text>
-          <picker mode="date" :value="form.startDate" @change="form.startDate = $event.detail.value">
-            <view class="form-picker">
-              <text class="picker-text">{{ form.startDate || '请选择' }}</text>
-              <image class="arrow-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+          <text class="form-label">开始日期</text>
+          <picker mode="date" :value="form.startDate" @change="onDatePick">
+            <view class="picker-wrap">
+              <text class="picker-text">{{ form.startDate || '选择计划开始日期' }}</text>
+              <image class="picker-arrow" src="/static/icons/arrow-right.svg" mode="aspectFit" />
             </view>
           </picker>
         </view>
@@ -56,6 +58,8 @@
       <view class="save-btn" @click="saveProfile">
         <text class="save-text">保存修改</text>
       </view>
+
+      <view class="footer-space" />
     </scroll-view>
   </view>
 </template>
@@ -65,52 +69,41 @@ export default {
   data() {
     return {
       statusBarHeight: 44,
-      form: {
-        nickname: '',
-        avatar: '',
-        role: 'mom',
-        startDate: ''
-      }
+      form: { nickname: '', avatar: '', role: 'mom', startDate: '' }
     }
   },
   onLoad() {
     const sys = uni.getSystemInfoSync()
     this.statusBarHeight = sys.statusBarHeight || 44
-    const cached = uni.getStorageSync('userInfo')
-    if (cached) {
-      this.form.nickname = cached.nickname || ''
-      this.form.avatar = cached.avatar || ''
-      this.form.role = cached.role || 'mom'
-      this.form.startDate = cached.startDate || ''
-    }
+    const cached = uni.getStorageSync('userInfo') || {}
+    this.form.nickname = cached.nickname || ''
+    this.form.avatar = cached.avatar || ''
+    this.form.role = cached.role || 'mom'
+    this.form.startDate = cached.startDate || ''
   },
   methods: {
-    goBack() {
-      uni.navigateBack()
-    },
-    changeAvatar() {
+    goBack() { uni.navigateBack() },
+    chooseAvatar() {
       uni.chooseImage({
         count: 1,
         sizeType: ['compressed'],
-        success: (res) => {
-          this.form.avatar = res.tempFilePaths[0]
-        }
+        sourceType: ['album', 'camera'],
+        success: (res) => { this.form.avatar = res.tempFilePaths[0] }
       })
     },
+    onDatePick(e) { this.form.startDate = e.detail.value },
     async saveProfile() {
-      if (!this.form.nickname.trim()) {
-        uni.showToast({ title: '请输入昵称', icon: 'none' })
-        return
-      }
+      if (!this.form.nickname.trim()) { uni.showToast({ title: '请输入昵称', icon: 'none' }); return }
+      uni.showLoading({ title: '保存中...', mask: true })
       try {
-        await uniCloud.callFunction({
-          name: 'user-update',
-          data: this.form
-        })
+        await uniCloud.callFunction({ name: 'user-update', data: this.form })
       } catch (e) {}
-      uni.setStorageSync('userInfo', { ...this.form })
-      uni.showToast({ title: '保存成功', icon: 'success' })
-      setTimeout(() => uni.navigateBack(), 500)
+      const cached = uni.getStorageSync('userInfo') || {}
+      Object.assign(cached, this.form)
+      uni.setStorageSync('userInfo', cached)
+      uni.hideLoading()
+      uni.showToast({ title: '保存成功' })
+      setTimeout(() => uni.navigateBack(), 800)
     }
   }
 }
@@ -119,34 +112,37 @@ export default {
 <style scoped>
 .page { min-height: 100vh; background: linear-gradient(180deg, #FFF9F0 0%, #FFE8D6 100%); }
 .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(255,249,240,0.95); backdrop-filter: blur(12px); }
-.navbar-content { padding: 14px 20px 12px; display: flex; align-items: center; justify-content: space-between; }
-.navbar-title { font-size: 18px; font-weight: 600; color: #4A4A4A; }
-.navbar-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+.navbar-content { padding: 16px 16px 12px; display: flex; align-items: center; justify-content: space-between; }
+.navbar-back { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; }
 .back-icon { width: 20px; height: 20px; }
+.navbar-title { font-size: 17px; font-weight: 600; color: #4A4A4A; }
+.navbar-placeholder { width: 36px; }
 .content { min-height: 100vh; padding: 20px; box-sizing: border-box; }
 
-/* 头像 */
-.avatar-section { display: flex; flex-direction: column; align-items: center; padding: 20px 0 30px; }
-.avatar-wrap { position: relative; }
-.avatar { width: 80px; height: 80px; border-radius: 40px; background: #FFE8D6; }
-.avatar-edit { position: absolute; bottom: 0; right: 0; width: 28px; height: 28px; background: #FF8A5C; border-radius: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
-.camera-icon { width: 14px; height: 14px; }
-.avatar-hint { font-size: 12px; color: #9B9B9B; margin-top: 10px; }
+.avatar-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 32px; }
+.avatar-wrap { position: relative; width: 88px; height: 88px; }
+.avatar-img { width: 88px; height: 88px; border-radius: 44px; background: #FFE8D6; }
+.avatar-edit-badge { position: absolute; bottom: 0; right: 0; width: 28px; height: 28px; background: #FF8A5C; border-radius: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.badge-text { font-size: 12px; color: #fff; font-weight: 500; }
+.avatar-hint { font-size: 13px; color: #9B9B9B; margin-top: 10px; }
 
-/* 表单 */
-.form-section { background: #FFFFFF; border-radius: 18px; padding: 0 20px; margin-bottom: 30px; }
-.form-item { padding: 16px 0; border-bottom: 1px solid #F5F5F5; }
+.form-section { background: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.04); margin-bottom: 24px; }
+.form-item { padding: 16px 18px; border-bottom: 1px solid #F5F5F5; }
 .form-item:last-child { border-bottom: none; }
-.form-label { font-size: 13px; color: #9B9B9B; margin-bottom: 8px; display: block; }
-.form-input { font-size: 16px; color: #4A4A4A; width: 100%; }
-.role-selector { display: flex; gap: 12px; }
-.role-opt { flex: 1; text-align: center; padding: 10px; border-radius: 12px; border: 2px solid #F0F0F0; font-size: 14px; color: #9B9B9B; }
-.role-opt.active { border-color: #FF8A5C; background: rgba(255,138,92,0.08); color: #FF8A5C; font-weight: 500; }
-.form-picker { display: flex; justify-content: space-between; align-items: center; }
-.picker-text { font-size: 16px; color: #4A4A4A; }
-.arrow-icon { width: 14px; height: 14px; opacity: 0.4; }
+.form-label { font-size: 14px; color: #9B9B9B; margin-bottom: 10px; display: block; }
+.form-input { font-size: 16px; color: #4A4A4A; padding: 0; height: 24px; }
 
-/* 保存 */
-.save-btn { background: linear-gradient(135deg, #FF8A5C, #FFB7B2); border-radius: 24px; padding: 14px; text-align: center; }
-.save-text { font-size: 16px; color: #FFFFFF; font-weight: 500; }
+.role-selector { display: flex; gap: 12px; }
+.role-option { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 12px; border: 2px solid #F0F0F0; gap: 8px; }
+.role-option.active { border-color: #FF8A5C; background: rgba(255,138,92,0.06); }
+.role-icon { width: 28px; height: 28px; }
+.role-text { font-size: 14px; color: #4A4A4A; }
+
+.picker-wrap { display: flex; align-items: center; justify-content: space-between; height: 24px; }
+.picker-text { font-size: 16px; color: #4A4A4A; }
+.picker-arrow { width: 14px; height: 14px; opacity: 0.4; }
+
+.save-btn { background: linear-gradient(135deg, #FF8A5C, #FFB7B2); border-radius: 24px; padding: 14px; margin: 0 20px; text-align: center; box-shadow: 0 6px 16px rgba(255,138,92,0.3); }
+.save-text { font-size: 16px; color: #fff; font-weight: 600; }
+.footer-space { height: 40px; }
 </style>

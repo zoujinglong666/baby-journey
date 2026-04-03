@@ -2,39 +2,27 @@
   "pages": [
     {
       "path": "pages/home/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
-    {
-      "path": "pages/user/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
+      "style": { "navigationStyle": "custom" }
     },
     {
       "path": "pages/checkin/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
+      "style": { "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/user/index",
+      "style": { "navigationStyle": "custom" }
     },
     {
       "path": "pages/profile/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
+      "style": { "navigationStyle": "custom" }
     },
     {
       "path": "pages/reminder/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
+      "style": { "navigationStyle": "custom" }
     },
     {
       "path": "pages/badges/index",
-      "style": {
-        "navigationStyle": "custom"
-      }
+      "style": { "navigationStyle": "custom" }
     }
   ],
   "globalStyle": {
@@ -48,24 +36,9 @@
     "borderStyle": "white",
     "backgroundColor": "#FFFFFF",
     "list": [
-      {
-        "pagePath": "pages/home/index",
-        "text": "首页",
-        "iconPath": "static/icons/tab-home.png",
-        "selectedIconPath": "static/icons/tab-home-active.png"
-      },
-      {
-        "pagePath": "pages/checkin/index",
-        "text": "打卡",
-        "iconPath": "static/icons/tab-check.png",
-        "selectedIconPath": "static/icons/tab-check-active.png"
-      },
-      {
-        "pagePath": "pages/user/index",
-        "text": "我的",
-        "iconPath": "static/icons/tab-user.png",
-        "selectedIconPath": "static/icons/tab-user-active.png"
-      }
+      { "pagePath": "pages/home/index", "text": "首页", "iconPath": "static/icons/tab-home.png", "selectedIconPath": "static/icons/tab-home-active.png" },
+      { "pagePath": "pages/checkin/index", "text": "打卡", "iconPath": "static/icons/tab-check.png", "selectedIconPath": "static/icons/tab-check-active.png" },
+      { "pagePath": "pages/user/index", "text": "我的", "iconPath": "static/icons/tab-user.png", "selectedIconPath": "static/icons/tab-user-active.png" }
     ]
   }
 }

@@ -24,7 +24,7 @@
           </view>
         </view>
         <view class="card-right">
-          <view class="days-circle" :class="{ 'checked': todayChecked }">
+          <view class="days-circle" :class="{ checked: todayChecked }">
             <text class="days-num">{{ checkinDays }}</text>
             <text class="days-label">天</text>
           </view>
@@ -45,7 +45,7 @@
       <view class="timeline-section">
         <view class="section-header">
           <text class="section-title">时光手帐</text>
-          <text class="section-more" @click="loadMore">{{ hasMore ? '加载更多' : '已全部加载' }}</text>
+          <text class="section-more" @click="loadMore">{{ hasMore ? '加载更多' : '已全部' }}</text>
         </view>
 
         <view v-if="loading" class="loading-wrap">
@@ -104,8 +104,7 @@ export default {
       timeline: [],
       loading: true,
       hasMore: false,
-      page: 1,
-      motivationIndex: 0,
+      motivationIndex: Math.floor(Math.random() * 7),
       motivationTexts: [
         '坚持就是胜利，好情绪是最好的备孕药',
         '每一天的坚持，都在迎接新生命的到来',
@@ -146,7 +145,6 @@ export default {
   onLoad() {
     const sys = uni.getSystemInfoSync()
     this.statusBarHeight = sys.statusBarHeight || 44
-    this.motivationIndex = Math.floor(Math.random() * this.motivationTexts.length)
   },
   onShow() {
     this.loadUserInfo()
@@ -167,7 +165,7 @@ export default {
           this.todayChecked = (res.result.data.records || []).some(r => r.date === today)
         }
       } catch (e) {
-        this.checkinDays = 0
+        this.checkinDays = uni.getStorageSync('checkinDays') || 0
         this.todayChecked = false
       }
     },
@@ -184,13 +182,11 @@ export default {
           this.hasMore = list.length === 10
         }
       } catch (e) {
-        // 使用模拟数据
         if (reset) {
           this.timeline = [
             { _id: '1', type: 'checkin', title: '第12天打卡完成', date: new Date().toISOString(), notes: '坚持就是胜利！' },
             { _id: '2', type: 'checkin', title: '第11天打卡完成', date: new Date(Date.now() - 86400000).toISOString(), notes: '' },
-            { _id: '3', type: 'checkin', title: '第10天打卡完成', date: new Date(Date.now() - 86400000 * 2).toISOString(), notes: '' },
-            { _id: '4', type: 'milestone', title: '开始备孕之旅', date: new Date(Date.now() - 86400000 * 12).toISOString(), notes: '我们决定要一个小宝宝了，加油！' }
+            { _id: '3', type: 'milestone', title: '开始备孕之旅', date: new Date(Date.now() - 86400000 * 12).toISOString(), notes: '我们决定要一个小宝宝了，加油！' }
           ]
           this.checkinDays = 12
           this.todayChecked = true
@@ -233,7 +229,6 @@ export default {
 .navbar-date { font-size: 13px; color: #9B9B9B; margin-top: 2px; display: block; }
 .content { min-height: 100vh; padding: 16px 16px 0; box-sizing: border-box; }
 
-/* 状态卡片 */
 .status-card { background: #FFFFFF; border-radius: 20px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(255,138,92,0.12); margin-bottom: 12px; }
 .card-left { display: flex; align-items: center; flex: 1; }
 .avatar-ring { position: relative; flex-shrink: 0; }
@@ -250,7 +245,6 @@ export default {
 .days-label { font-size: 10px; color: rgba(255,255,255,0.85); }
 .arrow-icon { width: 14px; height: 14px; opacity: 0.35; }
 
-/* 今日 banner */
 .today-banner { border-radius: 14px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .banner-done { background: linear-gradient(135deg, rgba(107,203,154,0.15), rgba(141,217,184,0.15)); }
 .banner-todo { background: linear-gradient(135deg, rgba(255,138,92,0.12), rgba(255,183,178,0.12)); }
@@ -261,14 +255,12 @@ export default {
 .banner-action { font-size: 13px; color: #FF8A5C; font-weight: 500; margin-left: 8px; flex-shrink: 0; }
 .banner-done .banner-action { color: #6BCB9A; }
 
-/* 时间线 */
 .timeline-section { margin-bottom: 16px; }
 .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .section-title { font-size: 17px; font-weight: 600; color: #4A4A4A; }
 .section-more { font-size: 13px; color: #FF8A5C; }
 .loading-wrap { padding: 30px; text-align: center; }
 .loading-text { font-size: 14px; color: #9B9B9B; }
-.timeline-list { }
 .timeline-item { display: flex; margin-bottom: 4px; }
 .timeline-left { display: flex; flex-direction: column; align-items: center; margin-right: 12px; padding-top: 4px; }
 .timeline-dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
@@ -280,7 +272,6 @@ export default {
 .timeline-title { font-size: 14px; font-weight: 500; color: #4A4A4A; display: block; }
 .timeline-notes { font-size: 13px; color: #9B9B9B; margin-top: 5px; display: block; line-height: 1.5; }
 
-/* 空状态 */
 .empty-timeline { background: #FFFFFF; border-radius: 16px; padding: 48px 20px; text-align: center; }
 .empty-icon { width: 56px; height: 56px; opacity: 0.4; margin-bottom: 14px; }
 .empty-text { font-size: 16px; color: #4A4A4A; display: block; font-weight: 500; }
@@ -288,7 +279,6 @@ export default {
 .empty-btn { margin: 20px auto 0; width: 120px; background: linear-gradient(135deg, #FF8A5C, #FFB7B2); border-radius: 20px; padding: 10px; }
 .empty-btn-text { font-size: 14px; color: #fff; font-weight: 500; }
 
-/* 激励文案 */
 .motivation-card { background: linear-gradient(135deg, rgba(255,138,92,0.08), rgba(255,183,178,0.08)); border-radius: 16px; padding: 18px 20px; display: flex; align-items: flex-start; margin-bottom: 20px; gap: 8px; }
 .motivation-quote { font-size: 28px; color: #FF8A5C; opacity: 0.4; line-height: 1; flex-shrink: 0; }
 .motivation-text { font-size: 14px; color: #4A4A4A; line-height: 1.7; flex: 1; padding-top: 4px; }
