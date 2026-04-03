@@ -8,26 +8,31 @@
     </view>
 
     <scroll-view scroll-y class="content" :style="{ paddingTop: (statusBarHeight + 88) + 'px' }">
+      <!-- 进度环 -->
       <view class="progress-section">
         <view class="progress-ring-container">
           <view class="ring-bg" />
-          <view class="ring-progress" :style="{ '--progress': progressPercent + '%' }" />
+          <view class="ring-progress-wrap">
+            <view class="ring-segment" v-for="(seg, i) in segments" :key="i" :style="seg.style" />
+          </view>
           <view class="ring-center">
             <text class="ring-days">{{ checkinDays }}</text>
             <text class="ring-unit">天</text>
             <text class="ring-total">/ 90</text>
           </view>
-          <view class="rainbow-overlay" :style="{ opacity: progressPercent / 100 }" />
         </view>
         <text class="progress-hint">{{ progressHint }}</text>
+        <text class="progress-percent">{{ progressPercent }}%</text>
       </view>
 
+      <!-- 打卡按钮 -->
       <view class="checkin-btn" :class="{ 'checked': todayChecked }" @click="doCheckin">
         <image v-if="!todayChecked" class="btn-icon" src="/static/icons/check.svg" mode="aspectFit" />
         <image v-else class="btn-icon" src="/static/icons/check-done.svg" mode="aspectFit" />
         <text class="btn-text">{{ todayChecked ? '今日已打卡' : '立即打卡' }}</text>
       </view>
 
+      <!-- 统计卡片 -->
       <view class="stats-row">
         <view class="stat-card">
           <text class="stat-value">{{ consecutiveDays }}</text>
@@ -43,6 +48,7 @@
         </view>
       </view>
 
+      <!-- 日历 -->
       <view class="calendar-section">
         <view class="section-header">
           <view class="header-left">
@@ -65,12 +71,19 @@
         </view>
 
         <view class="calendar-grid">
-          <view v-for="(day, index) in calendarDays" :key="index" class="calendar-day" :class="{ 'checked': day.checked, 'today': day.isToday, 'empty': !day.day, 'future': day.isFuture }">
+          <view v-for="(day, index) in calendarDays" :key="index" 
+                class="calendar-day" 
+                :class="{ 'checked': day.checked, 'today': day.isToday, 'empty': !day.day, 'future': day.isFuture, 'missed': day.isMissed }"
+                @click="onDayClick(day)">
             <text v-if="day.day" class="day-num">{{ day.day }}</text>
+            <view v-if="day.checked" class="day-check">
+              <image class="check-icon" src="/static/icons/check-small.svg" mode="aspectFit" />
+            </view>
           </view>
         </view>
       </view>
 
+      <!-- 激励文案 -->
       <view class="motivation-card">
         <image class="motivation-icon" src="/static/icons/heart.svg" mode="aspectFit" />
         <text class="motivation-text">{{ motivationText }}</text>
@@ -79,6 +92,7 @@
       <view class="footer-space" />
     </scroll-view>
 
+    <!-- 成功弹窗 -->
     <view v-if="showSuccessModal" class="success-modal" @click="showSuccessModal = false">
       <view class="modal-content" @click.stop>
         <view class="success-icon">
@@ -89,8 +103,27 @@
         <view class="success-stats">
           <text class="stats-text">已坚持 {{ checkinDays }} 天</text>
         </view>
+        <view v-if="newBadge" class="new-badge">
+          <text class="badge-text">解锁勋章：{{ newBadge.name }}</text>
+        </view>
         <view class="success-btn" @click="showSuccessModal = false">
           <text class="success-btn-text">继续加油</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 补卡弹窗 -->
+    <view v-if="showMissedModal" class="modal-mask" @click="showMissedModal = false">
+      <view class="modal-content" @click.stop>
+        <text class="modal-title">补打卡</text>
+        <text class="modal-desc">确定补打 {{ missedDate }} 的打卡吗？</text>
+        <view class="modal-btns">
+          <view class="modal-btn cancel" @click="showMissedModal = false">
+            <text class="btn-text">取消</text>
+          </view>
+          <view class="modal-btn confirm" @click="confirmMissedCheckin">
+            <text class="btn-text">确认补卡</text>
+          </view>
         </view>
       </view>
     </view>
@@ -108,16 +141,31 @@ export default {
       missedDays: 0,
       todayChecked: false,
       showSuccessModal: false,
+      showMissedModal: false,
+      newBadge: null,
       records: [],
       currentYear: new Date().getFullYear(),
       currentMonth: new Date().getMonth(),
       weekdays: ['日', '一', '二', '三', '四', '五', '六'],
-      motivationTexts: ['坚持就是胜利，好情绪是最好的备孕药', '每一天的坚持，都在迎接新生命的到来', '你们的故事，正在被时光温柔记录', '每一个今天，都是未来回忆里闪闪发光的一天', '坚持打卡的你们，真的很棒']
+      missedDate: '',
+      missedDateStr: '',
+      motivationTexts: [
+        '坚持就是胜利，好情绪是最好的备孕药',
+        '每一天的坚持，都在迎接新生命的到来',
+        '你们的故事，正在被时光温柔记录',
+        '每一个今天，都是未来回忆里闪闪发光的一天',
+        '坚持打卡的你们，真的很棒'
+      ]
     }
   },
   computed: {
-    todayDate() { const d = new Date(); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日` },
-    progressPercent() { return Math.min((this.checkinDays / 90) * 100, 100) },
+    todayDate() {
+      const d = new Date()
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+    },
+    progressPercent() {
+      return Math.min(Math.round((this.checkinDays / 90) * 100), 100)
+    },
     progressHint() {
       if (this.checkinDays >= 90) return '恭喜完成90天计划！'
       if (this.checkinDays >= 60) return '坚持就是胜利，胜利在望！'
@@ -126,104 +174,221 @@ export default {
       if (this.checkinDays >= 1) return '好的开始，加油！'
       return '开始你的90天叶酸计划'
     },
-    currentMonthText() { return `${this.currentYear}年${this.currentMonth + 1}月` },
-    motivationText() { return this.motivationTexts[Math.floor(Math.random() * this.motivationTexts.length)] },
+    currentMonthText() {
+      return `${this.currentYear}年${this.currentMonth + 1}月`
+    },
+    motivationText() {
+      return this.motivationTexts[Math.floor(Math.random() * this.motivationTexts.length)]
+    },
+    segments() {
+      // 计算进度环的彩色分段
+      const percent = this.progressPercent
+      if (percent === 0) return []
+      const colors = ['#6BCB9A', '#FFD93D', '#FF8A5C', '#FFB7B2']
+      const segs = []
+      const segCount = Math.ceil(percent / 25)
+      for (let i = 0; i < segCount; i++) {
+        const startDeg = i * 90
+        let endDeg = (i + 1) * 90
+        if (i === segCount - 1) {
+          endDeg = startDeg + (percent % 25) * 3.6
+          if (percent % 25 === 0 && percent > 0) endDeg = startDeg + 90
+        }
+        segs.push({
+          style: {
+            background: `conic-gradient(from ${startDeg}deg, ${colors[i]} 0deg, ${colors[i]} ${endDeg - startDeg}deg, transparent ${endDeg - startDeg}deg)`,
+            transform: `rotate(${startDeg}deg)`
+          }
+        })
+      }
+      return segs
+    },
     calendarDays() {
       const days = []
       const firstDay = new Date(this.currentYear, this.currentMonth, 1)
       const lastDay = new Date(this.currentYear, this.currentMonth + 1, 0)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
-      for (let i = 0; i < firstDay.getDay(); i++) days.push({ day: null, checked: false, isToday: false, isFuture: false })
+      const recordDates = this.records.map(r => r.date || r)
+
+      // 前置空白
+      for (let i = 0; i < firstDay.getDay(); i++) {
+        days.push({ day: null })
+      }
+
+      // 日期
       for (let d = 1; d <= lastDay.getDate(); d++) {
         const dateStr = `${this.currentYear}-${String(this.currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
         const dateObj = new Date(this.currentYear, this.currentMonth, d)
         dateObj.setHours(0, 0, 0, 0)
-        days.push({ day: d, date: dateStr, checked: this.records.includes(dateStr), isToday: dateObj.getTime() === today.getTime(), isFuture: dateObj > today })
+        const isToday = dateObj.getTime() === today.getTime()
+        const isFuture = dateObj > today
+        const checked = recordDates.includes(dateStr)
+        const isMissed = !isFuture && !isToday && !checked && dateObj < today
+
+        days.push({
+          day: d,
+          date: dateStr,
+          checked,
+          isToday,
+          isFuture,
+          isMissed
+        })
       }
       return days
     }
   },
-  onLoad() { const systemInfo = uni.getSystemInfoSync(); this.statusBarHeight = systemInfo.statusBarHeight || 44 },
-  onShow() { this.loadCheckinData() },
+  onLoad() {
+    const sys = uni.getSystemInfoSync()
+    this.statusBarHeight = sys.statusBarHeight || 44
+  },
+  onShow() {
+    this.loadCheckinData()
+  },
   methods: {
     async loadCheckinData() {
       try {
         const res = await uniCloud.callFunction({ name: 'checkin-stats', data: {} })
         if (res.result.code === 0) {
-          this.checkinDays = res.result.data.totalDays || 0
-          this.consecutiveDays = res.result.data.consecutiveDays || 0
-          this.totalDays = res.result.data.totalDays || 0
-          this.missedDays = res.result.data.missedDays || 0
-          this.records = res.result.data.records?.map(r => r.date) || []
+          const data = res.result.data
+          this.checkinDays = data.totalDays || 0
+          this.consecutiveDays = data.consecutiveDays || 0
+          this.totalDays = data.totalDays || 0
+          this.missedDays = data.missedDays || 0
+          this.records = data.records || []
           const today = new Date().toISOString().split('T')[0]
-          this.todayChecked = this.records.includes(today)
+          this.todayChecked = this.records.some(r => (r.date || r) === today)
         }
       } catch (e) {
-        this.checkinDays = 12; this.consecutiveDays = 5; this.totalDays = 12; this.missedDays = 2
+        // 模拟数据
+        this.checkinDays = 12
+        this.consecutiveDays = 5
+        this.totalDays = 12
+        this.missedDays = 2
         this.records = ['2026-03-20', '2026-03-21', '2026-03-22', '2026-03-23', '2026-03-24', '2026-03-25', '2026-03-26', '2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31', '2026-04-01']
         this.todayChecked = true
       }
     },
     async doCheckin() {
-      if (this.todayChecked) { uni.showToast({ title: '今日已打卡', icon: 'none' }); return }
+      if (this.todayChecked) {
+        uni.showToast({ title: '今日已打卡', icon: 'none' })
+        return
+      }
       try {
         uni.showLoading({ title: '打卡中...', mask: true })
         const res = await uniCloud.callFunction({ name: 'checkin-do', data: {} })
         uni.hideLoading()
         if (res.result.code === 0) {
-          this.todayChecked = true; this.checkinDays++; this.consecutiveDays++; this.totalDays++
+          this.todayChecked = true
+          this.checkinDays++
+          this.consecutiveDays++
+          this.totalDays++
           this.records.push(new Date().toISOString().split('T')[0])
+          this.newBadge = res.result.data.newBadge || null
           this.showSuccessModal = true
         }
       } catch (e) {
         uni.hideLoading()
-        this.todayChecked = true; this.checkinDays++; this.consecutiveDays++; this.totalDays++
+        this.todayChecked = true
+        this.checkinDays++
+        this.consecutiveDays++
+        this.totalDays++
         this.records.push(new Date().toISOString().split('T')[0])
         this.showSuccessModal = true
       }
     },
-    prevMonth() { if (this.currentMonth === 0) { this.currentMonth = 11; this.currentYear-- } else { this.currentMonth-- } },
-    nextMonth() { if (this.currentMonth === 11) { this.currentMonth = 0; this.currentYear++ } else { this.currentMonth++ } }
+    onDayClick(day) {
+      if (!day.day || day.isFuture || day.checked || day.isToday) return
+      // 补卡
+      this.missedDateStr = day.date
+      this.missedDate = `${this.currentMonth + 1}月${day.day}日`
+      this.showMissedModal = true
+    },
+    async confirmMissedCheckin() {
+      this.showMissedModal = false
+      try {
+        uni.showLoading({ title: '补卡中...', mask: true })
+        const res = await uniCloud.callFunction({
+          name: 'checkin-do',
+          data: { date: this.missedDateStr, isMissed: true }
+        })
+        uni.hideLoading()
+        if (res.result.code === 0) {
+          this.records.push(this.missedDateStr)
+          this.totalDays++
+          uni.showToast({ title: '补卡成功', icon: 'success' })
+        }
+      } catch (e) {
+        uni.hideLoading()
+        this.records.push(this.missedDateStr)
+        this.totalDays++
+        uni.showToast({ title: '补卡成功', icon: 'success' })
+      }
+    },
+    prevMonth() {
+      if (this.currentMonth === 0) {
+        this.currentMonth = 11
+        this.currentYear--
+      } else {
+        this.currentMonth--
+      }
+    },
+    nextMonth() {
+      if (this.currentMonth === 11) {
+        this.currentMonth = 0
+        this.currentYear++
+      } else {
+        this.currentMonth++
+      }
+    }
   }
 }
 </script>
 
 <style scoped>
 .page { min-height: 100vh; background: linear-gradient(180deg, #FFF9F0 0%, #FFE8D6 100%); }
-.navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: linear-gradient(180deg, #FFF9F0 0%, rgba(255,249,240,0.9) 100%); backdrop-filter: blur(10px); }
+.navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(255,249,240,0.95); backdrop-filter: blur(12px); }
 .navbar-content { padding: 16px 20px 12px; }
-.navbar-title { font-size: 22px; font-weight: 600; color: #4A4A4A; }
+.navbar-title { font-size: 22px; font-weight: 700; color: #4A4A4A; }
 .navbar-subtitle { font-size: 13px; color: #9B9B9B; margin-top: 2px; display: block; }
 .content { min-height: 100vh; padding: 20px; box-sizing: border-box; }
-.progress-section { display: flex; flex-direction: column; align-items: center; padding: 30px 0 20px; }
-.progress-ring-container { position: relative; width: 200px; height: 200px; }
-.ring-bg { position: absolute; top: 0; left: 0; width: 200px; height: 200px; border-radius: 100px; background: rgba(255,138,92,0.15); }
-.ring-progress { position: absolute; top: 0; left: 0; width: 200px; height: 200px; border-radius: 100px; background: conic-gradient(from 180deg, #6BCB9A 0deg, #FFD93D 90deg, #FF8A5C 180deg, #FFB7B2 270deg, transparent var(--progress), transparent 360deg); transition: background 0.5s ease; }
-.ring-center { position: absolute; top: 24px; left: 24px; width: 152px; height: 152px; border-radius: 76px; background: linear-gradient(180deg, #FFF9F0 0%, #FFFFFF 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 2px 8px rgba(255,138,92,0.1); }
-.ring-days { font-size: 48px; font-weight: 700; color: #FF8A5C; line-height: 1; }
-.ring-unit { font-size: 16px; color: #FF8A5C; margin-left: 2px; }
-.ring-total { font-size: 14px; color: #9B9B9B; margin-top: 4px; }
-.rainbow-overlay { position: absolute; top: 0; left: 0; width: 200px; height: 200px; border-radius: 100px; background: linear-gradient(180deg, rgba(107,203,154,0.3) 0%, rgba(255,217,61,0.3) 50%, rgba(255,138,92,0.3) 100%); pointer-events: none; }
-.progress-hint { font-size: 15px; color: #4A4A4A; margin-top: 20px; text-align: center; }
-.checkin-btn { margin: 24px auto; width: calc(100% - 40px); max-width: 320px; height: 56px; border-radius: 28px; background: linear-gradient(135deg, #FF8A5C 0%, #FFB7B2 100%); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(255,138,92,0.35); transition: all 0.2s ease; }
+
+/* 进度环 */
+.progress-section { display: flex; flex-direction: column; align-items: center; padding: 24px 0 16px; }
+.progress-ring-container { position: relative; width: 180px; height: 180px; }
+.ring-bg { position: absolute; top: 0; left: 0; width: 180px; height: 180px; border-radius: 90px; background: rgba(255,138,92,0.12); }
+.ring-progress-wrap { position: absolute; top: 0; left: 0; width: 180px; height: 180px; border-radius: 90px; overflow: hidden; }
+.ring-segment { position: absolute; top: 0; left: 0; width: 180px; height: 180px; }
+.ring-center { position: absolute; top: 20px; left: 20px; width: 140px; height: 140px; border-radius: 70px; background: linear-gradient(180deg, #FFF9F0, #FFFFFF); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 2px 8px rgba(255,138,92,0.1); }
+.ring-days { font-size: 44px; font-weight: 700; color: #FF8A5C; line-height: 1; }
+.ring-unit { font-size: 14px; color: #FF8A5C; margin-left: 2px; }
+.ring-total { font-size: 13px; color: #9B9B9B; margin-top: 4px; }
+.progress-hint { font-size: 15px; color: #4A4A4A; margin-top: 16px; text-align: center; }
+.progress-percent { font-size: 13px; color: #FF8A5C; margin-top: 4px; font-weight: 500; }
+
+/* 打卡按钮 */
+.checkin-btn { margin: 20px auto; width: calc(100% - 40px); max-width: 300px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, #FF8A5C, #FFB7B2); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(255,138,92,0.35); }
 .checkin-btn:active { transform: scale(0.98); }
-.checkin-btn.checked { background: linear-gradient(135deg, #E5E5E5 0%, #D5D5D5 100%); box-shadow: none; }
-.btn-icon { width: 24px; height: 24px; margin-right: 8px; }
-.btn-text { font-size: 17px; font-weight: 500; color: #FFFFFF; }
+.checkin-btn.checked { background: #E5E5E5; box-shadow: none; }
+.btn-icon { width: 22px; height: 22px; margin-right: 8px; }
+.btn-text { font-size: 16px; font-weight: 500; color: #FFFFFF; }
 .checkin-btn.checked .btn-text { color: #9B9B9B; }
-.stats-row { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 24px; }
+
+/* 统计 */
+.stats-row { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 20px; }
 .stat-card { flex: 1; background: #FFFFFF; border-radius: 16px; padding: 16px 12px; text-align: center; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
-.stat-value { font-size: 28px; font-weight: 600; color: #FF8A5C; }
+.stat-value { font-size: 26px; font-weight: 700; color: #FF8A5C; }
 .stat-label { display: block; font-size: 12px; color: #9B9B9B; margin-top: 4px; }
-.calendar-section { background: #FFFFFF; border-radius: 20px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
-.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+/* 日历 */
+.calendar-section { background: #FFFFFF; border-radius: 20px; padding: 18px; margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .header-left { display: flex; align-items: center; }
-.icon-calendar { width: 20px; height: 20px; margin-right: 8px; }
+.icon-calendar { width: 18px; height: 18px; margin-right: 8px; }
 .section-title { font-size: 16px; font-weight: 600; color: #4A4A4A; }
 .month-selector { display: flex; align-items: center; }
 .month-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
-.icon-arrow { width: 16px; height: 16px; opacity: 0.5; }
+.icon-arrow { width: 14px; height: 14px; opacity: 0.5; }
 .current-month { font-size: 14px; color: #4A4A4A; margin: 0 8px; }
 .weekdays { display: flex; margin-bottom: 8px; }
 .weekday { flex: 1; text-align: center; font-size: 12px; color: #9B9B9B; padding: 8px 0; }
@@ -231,24 +396,42 @@ export default {
 .calendar-day { width: 14.28%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; margin-bottom: 4px; }
 .calendar-day.empty { opacity: 0; }
 .day-num { font-size: 14px; color: #4A4A4A; z-index: 1; }
-.calendar-day.today .day-num { color: #FF8A5C; font-weight: 600; }
-.calendar-day.today::before { content: ''; position: absolute; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #FF8A5C; opacity: 0.5; }
-.calendar-day.checked { background: linear-gradient(135deg, #6BCB9A 0%, #8DD9B8 100%); border-radius: 50%; margin: 4px; width: calc(14.28% - 8px); }
+.day-check { position: absolute; width: 28px; height: 28px; border-radius: 14px; background: linear-gradient(135deg, #6BCB9A, #8DD9B8); display: flex; align-items: center; justify-content: center; }
+.check-icon { width: 14px; height: 14px; }
 .calendar-day.checked .day-num { color: #FFFFFF; font-weight: 500; }
+.calendar-day.today .day-num { color: #FF8A5C; font-weight: 600; }
+.calendar-day.today::before { content: ''; position: absolute; width: 30px; height: 30px; border-radius: 15px; border: 2px solid #FF8A5C; opacity: 0.5; }
 .calendar-day.future .day-num { color: #D5D5D5; }
-.motivation-card { background: linear-gradient(135deg, rgba(255,138,92,0.1) 0%, rgba(255,183,178,0.1) 100%); border-radius: 16px; padding: 20px; display: flex; align-items: center; margin-bottom: 20px; }
-.motivation-icon { width: 24px; height: 24px; margin-right: 12px; flex-shrink: 0; }
+.calendar-day.missed .day-num { color: #FFB7B2; }
+
+/* 激励 */
+.motivation-card { background: linear-gradient(135deg, rgba(255,138,92,0.1), rgba(255,183,178,0.1)); border-radius: 16px; padding: 16px; display: flex; align-items: center; margin-bottom: 20px; }
+.motivation-icon { width: 20px; height: 20px; margin-right: 10px; flex-shrink: 0; }
 .motivation-text { font-size: 14px; color: #4A4A4A; line-height: 1.6; }
-.footer-space { height: 40px; }
+.footer-space { height: 30px; }
+
+/* 成功弹窗 */
 .success-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-.modal-content { background: #FFFFFF; border-radius: 24px; padding: 40px 30px 30px; width: 280px; text-align: center; animation: modalIn 0.3s ease; }
-@keyframes modalIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
-.success-icon { width: 80px; height: 80px; margin: 0 auto 20px; background: linear-gradient(135deg, #6BCB9A 0%, #8DD9B8 100%); border-radius: 40px; display: flex; align-items: center; justify-content: center; }
-.icon-success { width: 40px; height: 40px; }
-.success-title { font-size: 22px; font-weight: 600; color: #4A4A4A; margin-bottom: 8px; }
-.success-desc { font-size: 15px; color: #9B9B9B; }
-.success-stats { margin: 24px 0; padding: 16px; background: rgba(255,138,92,0.1); border-radius: 12px; }
+.modal-content { background: #FFFFFF; border-radius: 24px; padding: 36px 28px 28px; width: 280px; text-align: center; }
+.success-icon { width: 72px; height: 72px; margin: 0 auto 16px; background: linear-gradient(135deg, #6BCB9A, #8DD9B8); border-radius: 36px; display: flex; align-items: center; justify-content: center; }
+.icon-success { width: 36px; height: 36px; }
+.success-title { font-size: 22px; font-weight: 600; color: #4A4A4A; margin-bottom: 6px; display: block; }
+.success-desc { font-size: 14px; color: #9B9B9B; display: block; }
+.success-stats { margin: 20px 0; padding: 14px; background: rgba(255,138,92,0.1); border-radius: 12px; }
 .stats-text { font-size: 16px; color: #FF8A5C; font-weight: 500; }
-.success-btn { background: linear-gradient(135deg, #FF8A5C 0%, #FFB7B2 100%); border-radius: 24px; padding: 14px; margin-top: 8px; }
-.success-btn-text { font-size: 16px; font-weight: 500; color: #FFFFFF; }
+.new-badge { margin: 12px 0; padding: 10px; background: linear-gradient(135deg, #FFD93D, #FFE8D6); border-radius: 10px; }
+.badge-text { font-size: 14px; color: #4A4A4A; font-weight: 500; }
+.success-btn { background: linear-gradient(135deg, #FF8A5C, #FFB7B2); border-radius: 22px; padding: 12px; margin-top: 8px; }
+.success-btn-text { font-size: 15px; font-weight: 500; color: #FFFFFF; }
+
+/* 补卡弹窗 */
+.modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal-title { font-size: 18px; font-weight: 600; color: #4A4A4A; display: block; margin-bottom: 12px; }
+.modal-desc { font-size: 14px; color: #9B9B9B; display: block; margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 12px; }
+.modal-btn { flex: 1; padding: 12px; border-radius: 20px; text-align: center; }
+.modal-btn.cancel { background: #F5F5F5; }
+.modal-btn.confirm { background: linear-gradient(135deg, #FF8A5C, #FFB7B2); }
+.modal-btn.cancel .btn-text { color: #9B9B9B; }
+.modal-btn.confirm .btn-text { color: #FFFFFF; }
 </style>
